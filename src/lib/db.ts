@@ -34,7 +34,9 @@ export function ensureTable() {
 
 /** Membandingkan kata sandi guru tanpa membocorkan waktu perbandingan. */
 export function isTeacher(given: string | null) {
-  const expected = process.env.GURU_PASSWORD;
+  // Spasi di awal/akhir diabaikan: sering ikut tersalin saat menempel kata sandi.
+  const expected = process.env.GURU_PASSWORD?.trim();
+  given = given?.trim() ?? null;
   if (!expected || !given) return false;
   const h = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(h(given), h(expected));

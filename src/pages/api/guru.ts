@@ -4,7 +4,7 @@ import { sql, ensureTable, isTeacher, json } from '../../lib/db';
 export const prerender = false;
 
 const guard = (request: Request) => {
-  if (!process.env.GURU_PASSWORD) return json({ error: 'Kata sandi guru (GURU_PASSWORD) belum diatur di Vercel.' }, 503);
+  if (!process.env.GURU_PASSWORD?.trim()) return json({ error: 'Kata sandi guru (GURU_PASSWORD) belum diatur di Vercel.' }, 503);
   if (!isTeacher(request.headers.get('x-guru-key'))) return json({ error: 'Kata sandi salah.' }, 401);
   if (!sql) return json({ error: 'Database belum terhubung di Vercel.' }, 503);
   return null;
