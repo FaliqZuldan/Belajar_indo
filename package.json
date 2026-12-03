@@ -9,7 +9,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "dev:db": "node scripts/dev-db.mjs",
+    "simulasi": "node scripts/simulasi.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^12.0.0",
@@ -18,7 +20,9 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.11",
+    "playwright-core": "^1.65.2",
     "typescript": "^6.0.3"
   }
 }

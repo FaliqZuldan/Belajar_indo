@@ -4,7 +4,11 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 // Variabel ini diisi otomatis oleh integrasi Neon di Vercel.
 const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
 
-export const sql = url ? neon(url) : null;
+export const sql = url
+  ? neon(url)
+  : import.meta.env.DEV && process.env.LOCAL_DB
+    ? await (await import('./db-local')).localSql(process.env.LOCAL_DB === 'memory' ? undefined : process.env.LOCAL_DB)
+    : null;
 
 let ready: Promise<unknown> | null = null;
 

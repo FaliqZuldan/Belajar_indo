@@ -50,7 +50,7 @@ const groups = questionGroups();
 </Layout>
 
 <script>
-  import { store, siswaId } from '../lib/store';
+  import { store, siswaId, pemilik } from '../lib/store';
 
   const box = document.querySelector<HTMLElement>('.send-box')!;
   const keys: string[] = JSON.parse(box.dataset.keys!);
@@ -79,6 +79,8 @@ const groups = questionGroups();
     const kelas = store.get('kelas').trim();
     if (!nama || !kelas) return fail('Isi nama dan kelas dulu di halaman Beranda, bagian Identitas siswa.');
     if (!filled) return fail('Belum ada jawaban yang diisi.');
+    if (pemilik.bentrok()) return fail(`Jawaban di perangkat ini tersimpan atas nama ${pemilik.label()}. Buka Beranda dan pilih apakah itu kamu atau siswa lain.`);
+    if (!pemilik.get()) pemilik.perbarui();
 
     sendBtn.disabled = true;
     status.className = 'send-status';
@@ -88,13 +90,15 @@ const groups = questionGroups();
       const res = await fetch('/api/kirim', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ siswaId: siswaId(nama, kelas), nama, kelas, sekolah: store.get('sekolah'), jawaban }),
+        body: JSON.stringify({ siswaId: siswaId(), nama, kelas, sekolah: store.get('sekolah'), jawaban }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Gagal mengirim. Periksa koneksi internet lalu coba lagi.');
       store.set('terkirim', data.dikirimPada);
-      status.className = 'send-status ok';
-      status.textContent = `Terkirim. ${data.terisi} jawaban sudah diterima guru (${new Date(data.dikirimPada).toLocaleString('id-ID')}).`;
+      // Kelas dibakukan server (mis. "8a" → "VIII-A"); identitas bakunya sama, jadi pemilik tidak berubah.
+      if (data.kelas && data.kelas !== kelas) store.set('kelas', data.kelas);
+      status.className = data.peringatan ? 'send-status warn' : 'send-status ok';
+      status.textContent = `Terkirim. ${data.terisi} jawaban sudah diterima guru (${new Date(data.dikirimPada).toLocaleString('id-ID')}).` + (data.peringatan ? ' ' + data.peringatan : '');
     } catch (e) {
       fail(e instanceof TypeError ? 'Gagal mengirim. Periksa koneksi internet lalu coba lagi.' : (e as Error).message);
     } finally {

@@ -14,7 +14,7 @@ const { block: b } = Astro.props;
     return (
       <div class="task">
         <label for={id}><span class="n">{i + 1}.</span><span>{q}</span></label>
-        <textarea id={id} data-key={id} placeholder="Tulis jawabanmu di sini"></textarea>
+        <textarea id={id} data-key={id} maxlength="20000" placeholder="Tulis jawabanmu di sini"></textarea>
         <div class="saved" aria-live="polite"></div>
       </div>
     );

@@ -35,3 +35,12 @@ Jenis blok yang bisa dipakai di setiap bab: `p`, `section`, `figure`, `ol`/`ul`,
 2. Project → **Settings → Environment Variables** → tambahkan `GURU_PASSWORD` berisi kata sandi guru.
 3. **Deployments** → **Redeploy** agar variabel baru terbaca.
 
+
+## Simulasi pemakaian (opsional, untuk pengembang)
+
+Menguji semua fitur dengan database sementara di komputer sendiri, tanpa menyentuh data asli:
+
+```
+npm run dev:db      # terminal 1 — web lokal + database sementara, kata sandi guru: sim-guru
+npm run simulasi    # terminal 2 — guru & puluhan siswa disimulasikan lewat browser Edge
+```

@@ -53,7 +53,10 @@ const isCurrent = (l: { href: string; match?: string }) =>
     </footer>
 
     <script>
-      import { store } from '../lib/store';
+      import { store, pemilik } from '../lib/store';
+
+      // Catat pemilik jawaban saat jawaban pertama diketik (bila identitas sudah diisi).
+      const tandaiPemilik = () => { if (!pemilik.get()) pemilik.perbarui(); };
 
       // Menu di layar kecil
       const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
@@ -71,6 +74,7 @@ const isCurrent = (l: { href: string; match?: string }) =>
         let t: number | undefined;
         el.addEventListener('input', () => {
           store.set(key, el.value.trim() ? el.value : '');
+          if (el.tagName === 'TEXTAREA') tandaiPemilik();
           if (status) {
             status.textContent = 'Tersimpan';
             clearTimeout(t);
@@ -83,7 +87,7 @@ const isCurrent = (l: { href: string; match?: string }) =>
       // Pilihan (refleksi diri)
       document.querySelectorAll<HTMLInputElement>('input[type=radio][data-key]').forEach((el) => {
         el.checked = store.get(el.dataset.key!) === el.value;
-        el.addEventListener('change', () => el.checked && store.set(el.dataset.key!, el.value));
+        el.addEventListener('change', () => { if (el.checked) { store.set(el.dataset.key!, el.value); tandaiPemilik(); } });
       });
 
       // Bilah kemajuan
