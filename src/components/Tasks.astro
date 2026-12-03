@@ -1,0 +1,22 @@
+---
+import type { Block } from '../data/modul';
+import { levelInfo } from '../data/modul';
+
+interface Props { block: Extract<Block, { t: 'tasks' }>; }
+const { block: b } = Astro.props;
+---
+<section class="card tasks" data-level={b.level}>
+  <div class="kicker">{b.level ? `Pertanyaan ${levelInfo[b.level].label.toLowerCase()} — ${levelInfo[b.level].key}` : 'Kerjakan'}</div>
+  <h2>{b.title}</h2>
+  {b.intro && <p class="intro">{b.intro}</p>}
+  {b.items.map((q, i) => {
+    const id = `${b.id}-${i + 1}`;
+    return (
+      <div class="task">
+        <label for={id}><span class="n">{i + 1}.</span><span>{q}</span></label>
+        <textarea id={id} data-key={id} placeholder="Tulis jawabanmu di sini"></textarea>
+        <div class="saved" aria-live="polite"></div>
+      </div>
+    );
+  })}
+</section>

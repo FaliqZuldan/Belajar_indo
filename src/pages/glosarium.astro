@@ -1,0 +1,24 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { glosarium, catatanSumber } from '../data/modul';
+import { u } from '../lib/url';
+---
+<Layout title="Glosarium">
+  <div class="wrap narrow">
+    <header class="bab-head">
+      <div class="crumb"><a href={u('')}>Beranda</a> / Glosarium</div>
+      <h1>Glosarium</h1>
+    </header>
+    <div class="content">
+      <section class="prose">
+        <dl class="gloss">
+          {glosarium.map(([term, def]) => <><dt>{term}</dt><dd>{def}</dd></>)}
+        </dl>
+      </section>
+      <section class="note">
+        <strong>Catatan penggunaan sumber</strong>
+        <p style="margin:0">{catatanSumber}</p>
+      </section>
+    </div>
+  </div>
+</Layout>

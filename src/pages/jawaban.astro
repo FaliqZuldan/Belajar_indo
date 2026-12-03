@@ -1,0 +1,50 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { babList, evaluasi, refleksi, meta } from '../data/modul';
+import { u } from '../lib/url';
+import { collectTasks } from '../lib/keys';
+
+const groups = [
+  ...babList.map((b) => ({ title: `Bab ${b.no}. ${b.title}`, tasks: collectTasks(b.blocks) })),
+  { title: 'Evaluasi Akhir', tasks: evaluasi.tasks },
+  { title: 'Refleksi Diri', tasks: [{ t: 'tasks' as const, id: 'refleksi', title: 'Pertanyaan refleksi', items: refleksi.pertanyaan }] },
+];
+---
+<Layout title="Jawabanku">
+  <div class="wrap narrow">
+    <header class="bab-head">
+      <div class="crumb no-print"><a href={u('')}>Beranda</a> / Jawabanku</div>
+      <div class="kicker">{meta.title}</div>
+      <h1>Jawabanku</h1>
+      <p class="lead no-print">Semua jawaban yang sudah kamu ketik terkumpul di sini. Cetak (atau simpan sebagai PDF) untuk diserahkan kepada guru.</p>
+      <div class="btn-row no-print">
+        <button class="btn" data-print>Cetak / Simpan PDF</button>
+        <button class="btn ghost" data-download>Unduh .txt</button>
+        <button class="btn ghost" data-reset style="margin-left:auto">Hapus semua jawaban</button>
+      </div>
+    </header>
+
+    <div class="answers" data-export>
+      <div class="answer-item"><div class="q">Nama</div><div class="a" data-answer="nama"></div></div>
+      <div class="answer-item"><div class="q">Kelas</div><div class="a" data-answer="kelas"></div></div>
+      <div class="answer-item"><div class="q">Sekolah</div><div class="a" data-answer="sekolah"></div></div>
+      {groups.map((g) => (
+        <div class="answer-group">
+          <h3>{g.title}</h3>
+          {g.tasks.flatMap((t) => t.items.map((q, i) => (
+            <div class="answer-item">
+              <div class="q">{t.title} · {i + 1}. {q}</div>
+              <div class="a" data-answer={`${t.id}-${i + 1}`}></div>
+            </div>
+          )))}
+        </div>
+      ))}
+      <div class="answer-group">
+        <h3>Refleksi: penilaian diri</h3>
+        {refleksi.pernyataan.map((p, i) => (
+          <div class="answer-item"><div class="q">{p}</div><div class="a" data-answer={`refleksi-cek-${i + 1}`}></div></div>
+        ))}
+      </div>
+    </div>
+  </div>
+</Layout>

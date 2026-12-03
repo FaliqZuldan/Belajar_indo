@@ -1,0 +1,122 @@
+---
+import type { Block } from '../data/modul';
+import { levelInfo } from '../data/modul';
+import { img } from '../lib/url';
+import Tasks from './Tasks.astro';
+
+interface Props { blocks: Block[]; }
+const { blocks } = Astro.props;
+// Ambil ID video dari berbagai bentuk link YouTube.
+const youtubeId = (url: string) =>
+  url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1] ?? (/^[\w-]{11}$/.test(url) ? url : '');
+const levels = Object.entries(levelInfo) as [keyof typeof levelInfo, (typeof levelInfo)[keyof typeof levelInfo]][];
+---
+{blocks.map((b) => {
+  switch (b.t) {
+    case 'p':
+      return <p>{b.text}</p>;
+    case 'ol':
+      return <ol>{b.items.map((i) => <li set:html={i} />)}</ol>;
+    case 'ul':
+      return <ul>{b.items.map((i) => <li set:html={i} />)}</ul>;
+    case 'figure':
+      return (
+        <figure>
+          <img src={img(b.src)} alt={b.caption} loading="lazy" />
+          <figcaption>{b.caption}</figcaption>
+        </figure>
+      );
+    case 'video': {
+      const id = youtubeId(b.url);
+      return (
+        <figure class="video">
+          {id ? (
+            <div class="video-frame">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
+                title={b.title}
+                loading="lazy"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen
+              ></iframe>
+            </div>
+          ) : (
+            <div class="video-frame video-empty">Video belum ditambahkan</div>
+          )}
+          {b.caption && <figcaption>{b.caption}</figcaption>}
+        </figure>
+      );
+    }
+    case 'section':
+      return (
+        <section class="prose">
+          <h2>{b.title}</h2>
+          <Astro.self blocks={b.blocks} />
+        </section>
+      );
+    case 'note':
+      return (
+        <aside class="note">
+          <strong>{b.title}</strong>
+          <p>{b.text}</p>
+        </aside>
+      );
+    case 'reading':
+      return (
+        <article class="reading">
+          <div class="kicker">Bacaan</div>
+          <h2>{b.title.replace(/^Bacaan \d+ — /, '')}</h2>
+          {b.figure && (
+            <figure>
+              <img src={img(b.figure.src)} alt={b.figure.caption} loading="lazy" />
+              <figcaption>{b.figure.caption}</figcaption>
+            </figure>
+          )}
+          <div class="text">{b.paragraphs.map((p) => <p>{p}</p>)}</div>
+        </article>
+      );
+    case 'tasks':
+      return <Tasks block={b} />;
+    case 'claim':
+      return (
+        <section class="example">
+          <h2>{b.title}</h2>
+          <dl class="claim">
+            {b.parts.map((p) => <div class="row"><dt>{p.label}</dt><dd>{p.text}</dd></div>)}
+          </dl>
+        </section>
+      );
+    case 'levels':
+      return (
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tingkat</th><th>Pertanyaan kunci</th><th>Cara menjawab</th></tr></thead>
+            <tbody>
+              {levels.map(([k, v]) => (
+                <tr><td><span class={`lv ${k}`}>{v.label}</span></td><td>{v.key}</td><td>{v.how}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    case 'quiz':
+      return (
+        <section class="card quiz no-print" data-quiz={b.id}>
+          <div class="kicker">Latihan singkat</div>
+          <h2>{b.title}</h2>
+          <p class="intro">Tentukan tingkat pemahaman yang dibutuhkan untuk menjawab setiap pertanyaan.</p>
+          {b.items.map((it, i) => (
+            <div class="quiz-item" data-level={it.level}>
+              <div class="quiz-q"><span class="n">{i + 1}.</span> {it.q}</div>
+              <div class="quiz-opts">
+                {levels.map(([k, v]) => <button type="button" value={k}>{v.label}</button>)}
+              </div>
+              <div class="quiz-fb" aria-live="polite"></div>
+            </div>
+          ))}
+          <div class="quiz-score" aria-live="polite"></div>
+        </section>
+      );
+  }
+})}

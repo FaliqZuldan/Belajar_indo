@@ -1,0 +1,46 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Blocks from '../../components/Blocks.astro';
+import { babList, type Bab } from '../../data/modul';
+import { u } from '../../lib/url';
+import { collectTasks, taskKeys } from '../../lib/keys';
+
+export function getStaticPaths() {
+  return babList.map((bab, i) => ({
+    params: { slug: bab.slug },
+    props: { bab, prev: babList[i - 1], next: babList[i + 1] },
+  }));
+}
+
+interface Props { bab: Bab; prev?: Bab; next?: Bab; }
+const { bab, prev, next } = Astro.props;
+const keys = taskKeys(collectTasks(bab.blocks));
+---
+<Layout title={`Bab ${bab.no}. ${bab.title}`} description={bab.short}>
+  <div class="wrap narrow">
+    <header class="bab-head">
+      <div class="crumb"><a href={u('')}>Beranda</a> / Bab {bab.no}</div>
+      <div class="kicker">Bab {bab.no} dari {babList.length}</div>
+      <h1>{bab.title}</h1>
+      {keys.length > 0 && (
+        <div data-progress={JSON.stringify(keys)} class="no-print">
+          <div class="progress"><i></i></div>
+          <div class="progress-label"></div>
+        </div>
+      )}
+    </header>
+
+    <div class="content">
+      <section class="tujuan">
+        <h3>Tujuan pembelajaran</h3>
+        <ol>{bab.tujuan.map((t) => <li>{t}</li>)}</ol>
+      </section>
+      <Blocks blocks={bab.blocks} />
+    </div>
+
+    <nav class="pager" aria-label="Pindah bab">
+      {prev ? <a href={u(`bab/${prev.slug}/`)}><small>Sebelumnya</small>Bab {prev.no}. {prev.title}</a> : <a href={u('')}><small>Kembali ke</small>Beranda</a>}
+      {next ? <a class="next" href={u(`bab/${next.slug}/`)}><small>Berikutnya</small>Bab {next.no}. {next.title}</a> : <a class="next" href={u('evaluasi/')}><small>Berikutnya</small>Evaluasi Akhir</a>}
+    </nav>
+  </div>
+</Layout>

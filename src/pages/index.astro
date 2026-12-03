@@ -1,0 +1,86 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { meta, pengantar, petunjuk, babList, evaluasi } from '../data/modul';
+import { u, img } from '../lib/url';
+import { collectTasks, taskKeys } from '../lib/keys';
+
+const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ...taskKeys(evaluasi.tasks)];
+---
+<Layout>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="kicker">Modul pembelajaran · {meta.audience}</div>
+        <h1>{meta.title}</h1>
+        <p class="lead">{meta.subtitle}</p>
+        <p class="meta-line">7 bab <span>·</span> 4 bacaan <span>·</span> 1 evaluasi akhir</p>
+        <div class="btn-row">
+          <a class="btn" href={u('bab/bab-1/')}>Mulai dari Bab 1</a>
+          <a class="btn ghost" href="#isi-modul">Lihat isi modul</a>
+        </div>
+      </div>
+      <img src={img('cover.png')} alt="Ilustrasi tari topeng, batik Mega Mendung, dan tradisi nadran" width="1380" height="700" />
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="section intro-grid">
+      <div class="prose">
+        <h2>Kata Pengantar</h2>
+        {pengantar.map((p) => <p>{p}</p>)}
+      </div>
+      <aside>
+        <div class="side-block">
+          <h3>Petunjuk penggunaan</h3>
+          <ol class="plain-ol">{petunjuk.map((p) => <li>{p}</li>)}</ol>
+        </div>
+        <div class="side-block" data-progress={JSON.stringify(allKeys)}>
+          <h3>Identitas siswa</h3>
+          <div class="field"><label for="nama">Nama</label><input type="text" id="nama" data-key="nama" autocomplete="name" /></div>
+          <div class="field-row">
+            <div class="field"><label for="kelas">Kelas</label><input type="text" id="kelas" data-key="kelas" /></div>
+            <div class="field"><label for="sekolah">Sekolah</label><input type="text" id="sekolah" data-key="sekolah" /></div>
+          </div>
+          <div class="progress"><i></i></div>
+          <div class="progress-label"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="section" id="isi-modul">
+      <div class="section-head">
+        <h2>Isi modul</h2>
+        <p>Kerjakan bab secara berurutan. Setiap bab menambah satu keterampilan, lalu semuanya dipakai bersama di proyek mini dan evaluasi akhir.</p>
+      </div>
+      <figure class="map-figure">
+        <img src={img('peta-perjalanan.png')} alt="Peta perjalanan belajar dari Bab 1 sampai Bab 7" loading="lazy" />
+        <figcaption>Gambar 1. Peta perjalanan belajar dalam modul ini.</figcaption>
+      </figure>
+
+      <ol class="toc">
+        {babList.map((b) => (
+          <li data-progress={JSON.stringify(taskKeys(collectTasks(b.blocks)))}>
+            <a href={u(`bab/${b.slug}/`)}>
+              <span class="toc-no">{String(b.no).padStart(2, '0')}</span>
+              <span class="toc-main">
+                <span class="toc-title">{b.title}</span>
+                <span class="toc-desc">{b.adds}</span>
+              </span>
+              <span class="toc-side"><span class="progress-label"></span></span>
+            </a>
+          </li>
+        ))}
+        <li data-progress={JSON.stringify(taskKeys(evaluasi.tasks))}>
+          <a href={u('evaluasi/')}>
+            <span class="toc-no">—</span>
+            <span class="toc-main">
+              <span class="toc-title">Evaluasi Akhir</span>
+              <span class="toc-desc">Menjaga Warisan Budaya di Tengah Perubahan, disertai rubrik penilaian.</span>
+            </span>
+            <span class="toc-side"><span class="progress-label"></span></span>
+          </a>
+        </li>
+      </ol>
+    </section>
+  </div>
+</Layout>

@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Blocks from '../components/Blocks.astro';
+import { evaluasi, rubrik } from '../data/modul';
+import { u } from '../lib/url';
+import { taskKeys } from '../lib/keys';
+
+const keys = taskKeys(evaluasi.tasks);
+---
+<Layout title="Evaluasi Akhir" description="Menjaga Warisan Budaya di Tengah Perubahan">
+  <div class="wrap narrow">
+    <header class="bab-head">
+      <div class="crumb"><a href={u('')}>Beranda</a> / Evaluasi akhir</div>
+      <div class="kicker">Evaluasi akhir</div>
+      <h1>Menjaga Warisan Budaya di Tengah Perubahan</h1>
+      <p class="lead">Bacalah teks berikut, lalu kerjakan seluruh pertanyaan.</p>
+      <div data-progress={JSON.stringify(keys)} class="no-print">
+        <div class="progress"><i></i></div>
+        <div class="progress-label"></div>
+      </div>
+    </header>
+
+    <div class="content">
+      <Blocks blocks={[evaluasi.reading, ...evaluasi.tasks]} />
+
+      <section class="prose table-wrap">
+        <h2>Rubrik penilaian</h2>
+        <table>
+          <thead><tr>{rubrik.header.map((h) => <th>{h}</th>)}</tr></thead>
+          <tbody>{rubrik.rows.map((r) => <tr>{r.map((c, i) => (i === 0 ? <td><b>{c}</b></td> : <td>{c}</td>))}</tr>)}</tbody>
+        </table>
+      </section>
+    </div>
+
+    <nav class="pager" aria-label="Pindah halaman">
+      <a href={u('bab/bab-7/')}><small>Sebelumnya</small>Bab 7. Proyek</a>
+      <a class="next" href={u('refleksi/')}><small>Berikutnya</small>Refleksi Diri</a>
+    </nav>
+  </div>
+</Layout>

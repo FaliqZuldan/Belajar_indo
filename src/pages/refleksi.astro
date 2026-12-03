@@ -1,0 +1,41 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Tasks from '../components/Tasks.astro';
+import { refleksi } from '../data/modul';
+import { u, img } from '../lib/url';
+---
+<Layout title="Refleksi Diri">
+  <div class="wrap narrow">
+    <header class="bab-head">
+      <div class="crumb"><a href={u('')}>Beranda</a> / Refleksi diri</div>
+      <h1>Refleksi Diri</h1>
+    </header>
+    <div class="content">
+      <figure><img src={img('refleksi.png')} alt="Setiap latihan membuat kemampuanmu membaca tumbuh." width="1380" height="250" /></figure>
+
+      <section class="prose table-wrap">
+        <h2>Nilai kemampuanmu</h2>
+        <p>Pilih kolom yang sesuai dengan kemampuanmu.</p>
+        <table class="check-table">
+          <thead><tr><th>Pernyataan</th><th>Sudah</th><th>Perlu latihan</th></tr></thead>
+          <tbody>
+            {refleksi.pernyataan.map((p, i) => (
+              <tr>
+                <td>{p}</td>
+                <td><input type="radio" name={`r${i}`} value="Sudah" data-key={`refleksi-cek-${i + 1}`} aria-label={`${p}: Sudah`} /></td>
+                <td><input type="radio" name={`r${i}`} value="Perlu latihan" data-key={`refleksi-cek-${i + 1}`} aria-label={`${p}: Perlu latihan`} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <Tasks block={{ t: 'tasks', id: 'refleksi', title: 'Pertanyaan refleksi', items: refleksi.pertanyaan }} />
+    </div>
+
+    <nav class="pager" aria-label="Pindah halaman">
+      <a href={u('evaluasi/')}><small>Sebelumnya</small>Evaluasi Akhir</a>
+      <a class="next" href={u('jawaban/')}><small>Berikutnya</small>Lihat & cetak jawabanku</a>
+    </nav>
+  </div>
+</Layout>

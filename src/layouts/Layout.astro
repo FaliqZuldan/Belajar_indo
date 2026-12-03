@@ -1,0 +1,162 @@
+---
+import '../styles/global.css';
+import { meta } from '../data/modul';
+import { u } from '../lib/url';
+
+interface Props { title?: string; description?: string; }
+const { title, description = meta.subtitle } = Astro.props;
+const pageTitle = title ? `${title} · ${meta.title}` : `${meta.title} — Kearifan Lokal Cirebon`;
+const path = Astro.url.pathname.replace(/\/$/, '');
+
+const links = [
+  { href: u(''), label: 'Beranda' },
+  { href: u('bab/bab-1/'), label: 'Materi', match: '/bab/' },
+  { href: u('evaluasi/'), label: 'Evaluasi' },
+  { href: u('refleksi/'), label: 'Refleksi' },
+  { href: u('glosarium/'), label: 'Glosarium' },
+  { href: u('jawaban/'), label: 'Jawabanku' },
+];
+const isCurrent = (l: { href: string; match?: string }) =>
+  l.match ? path.includes(l.match) : path === l.href.replace(/\/$/, '');
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={u('favicon.svg')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <a class="skip" href="#isi">Lewati ke isi</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href={u('')}>{meta.title}<span>Kearifan Lokal Cirebon</span></a>
+        <button class="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
+        <nav class="nav" id="nav" aria-label="Navigasi utama">
+          {links.map((l) => <a href={l.href} aria-current={isCurrent(l) ? 'page' : undefined}>{l.label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main id="isi">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Modul Pembelajaran {meta.title}</strong> — {meta.subtitle}. {meta.audience}.</p>
+        <p style="margin:0">Jawaban yang kamu ketik tersimpan di perangkat ini saja (browser), tidak dikirim ke mana pun. Buka halaman <a href={u('jawaban/')}>Jawabanku</a> untuk mencetak atau mengunduhnya.</p>
+      </div>
+    </footer>
+
+    <script>
+      const PREFIX = 'mp:';
+      const store = {
+        get(k: string) { try { return localStorage.getItem(PREFIX + k) ?? ''; } catch { return ''; } },
+        set(k: string, v: string) { try { v ? localStorage.setItem(PREFIX + k, v) : localStorage.removeItem(PREFIX + k); } catch {} },
+        clear() { try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k)); } catch {} },
+      };
+
+      // Menu di layar kecil
+      const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
+      toggle?.addEventListener('click', () => {
+        const nav = document.getElementById('nav')!;
+        const open = nav.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+
+      // Isian teks: muat & simpan otomatis
+      document.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('textarea[data-key], input[type=text][data-key]').forEach((el) => {
+        const key = el.dataset.key!;
+        el.value = store.get(key);
+        const status = el.parentElement?.querySelector('.saved');
+        let t: number | undefined;
+        el.addEventListener('input', () => {
+          store.set(key, el.value.trim() ? el.value : '');
+          if (status) {
+            status.textContent = 'Tersimpan';
+            clearTimeout(t);
+            t = window.setTimeout(() => (status.textContent = ''), 1500);
+          }
+          updateProgress();
+        });
+      });
+
+      // Pilihan (refleksi diri)
+      document.querySelectorAll<HTMLInputElement>('input[type=radio][data-key]').forEach((el) => {
+        el.checked = store.get(el.dataset.key!) === el.value;
+        el.addEventListener('change', () => el.checked && store.set(el.dataset.key!, el.value));
+      });
+
+      // Bilah kemajuan
+      function updateProgress() {
+        document.querySelectorAll<HTMLElement>('[data-progress]').forEach((el) => {
+          const keys: string[] = JSON.parse(el.dataset.progress!);
+          const done = keys.filter((k) => store.get(k).trim()).length;
+          const pct = keys.length ? Math.round((done / keys.length) * 100) : 0;
+          const bar = el.querySelector<HTMLElement>('.progress > i');
+          const label = el.querySelector('.progress-label');
+          if (bar) bar.style.width = pct + '%';
+          if (label) label.textContent = el.closest('.toc') ? (done ? `${done}/${keys.length}` : '') : `${done} dari ${keys.length} isian terjawab`;
+          el.classList.toggle('done', keys.length > 0 && done === keys.length);
+        });
+      }
+      updateProgress();
+
+      // Kuis tingkat pertanyaan
+      document.querySelectorAll<HTMLElement>('[data-quiz]').forEach((quiz) => {
+        const items = quiz.querySelectorAll<HTMLElement>('.quiz-item');
+        const score = quiz.querySelector('.quiz-score')!;
+        const answered = new Map<number, boolean>();
+        const why: Record<string, string> = {
+          tekstual: 'Jawabannya tertulis langsung di dalam teks.',
+          inferensial: 'Kamu perlu menghubungkan petunjuk untuk menarik kesimpulan.',
+          kritis: 'Kamu diminta menilai dan memberi alasan; jawaban bisa berbeda-beda.',
+        };
+        items.forEach((item, i) => {
+          const correct = item.dataset.level!;
+          const fb = item.querySelector('.quiz-fb')!;
+          item.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              item.querySelectorAll('button').forEach((b) => b.classList.remove('right', 'wrong'));
+              const ok = btn.value === correct;
+              btn.classList.add(ok ? 'right' : 'wrong');
+              fb.textContent = ok ? `Tepat. ${why[correct]}` : 'Belum tepat. Tanyakan pada dirimu: jawabannya tertulis, tersirat, atau perlu penilaian?';
+              if (!answered.has(i)) answered.set(i, ok);
+              const right = [...answered.values()].filter(Boolean).length;
+              score.textContent = `Benar pada percobaan pertama: ${right} dari ${items.length}`;
+            });
+          });
+        });
+      });
+
+      // Halaman Jawabanku
+      document.querySelectorAll<HTMLElement>('[data-answer]').forEach((el) => {
+        const v = store.get(el.dataset.answer!);
+        el.textContent = v || 'Belum diisi';
+        el.classList.toggle('empty', !v);
+      });
+      document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
+      document.querySelector('[data-reset]')?.addEventListener('click', () => {
+        if (confirm('Hapus semua jawaban yang tersimpan di perangkat ini?')) { store.clear(); location.reload(); }
+      });
+      document.querySelector('[data-download]')?.addEventListener('click', () => {
+        const lines: string[] = [];
+        document.querySelectorAll<HTMLElement>('[data-export] h3, [data-export] .answer-item').forEach((node) => {
+          if (node.matches('h3')) lines.push('', '', '== ' + node.textContent!.trim() + ' ==');
+          else lines.push('', node.querySelector('.q')!.textContent!.trim(), node.querySelector('.a')!.textContent!.trim());
+        });
+        const nama = store.get('nama') || 'siswa';
+        const blob = new Blob([lines.join('\n').trim()], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `jawaban-membaca-pemahaman-${nama.replace(/\s+/g, '-').toLowerCase()}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+    </script>
+  </body>
+</html>
