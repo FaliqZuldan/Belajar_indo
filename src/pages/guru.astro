@@ -9,7 +9,8 @@ const groups = questionGroups();
   <div class="wrap">
     <header class="bab-head no-print">
       <div class="kicker">Khusus guru</div>
-      <h1>Jawaban Siswa</h1>
+      <h1>Pengumpulan Tugas</h1>
+      <p class="lead">Lihat siswa yang sudah dan belum mengirim jawaban, lalu unduh jawabannya sebagai PDF.</p>
     </header>
 
     <form class="card login no-print" id="login">
@@ -21,28 +22,59 @@ const groups = questionGroups();
       <p class="send-status err" id="login-err" role="alert"></p>
     </form>
 
-    <section id="panel" class="no-print" hidden>
-      <div class="toolbar">
-        <label>Kelas
-          <select id="f-kelas"><option value="">Semua kelas</option></select>
-        </label>
-        <label>Cari nama
-          <input type="text" id="f-cari" placeholder="Ketik nama siswa" />
-        </label>
-        <div class="toolbar-actions">
-          <button class="btn ghost" id="refresh" type="button">Muat ulang</button>
-          <button class="btn" id="print-all" type="button">Unduh PDF semua</button>
+    <div id="panel" class="no-print" hidden>
+      <section>
+        <div class="toolbar">
+          <label>Kelas
+            <select id="f-kelas"><option value="">Semua kelas</option></select>
+          </label>
+          <label>Status
+            <select id="f-status">
+              <option value="">Semua</option>
+              <option value="sudah">Sudah mengirim</option>
+              <option value="belum">Belum mengirim</option>
+            </select>
+          </label>
+          <label>Cari nama
+            <input type="text" id="f-cari" placeholder="Ketik nama siswa" />
+          </label>
+          <div class="toolbar-actions">
+            <button class="btn ghost" id="refresh" type="button">Muat ulang</button>
+            <button class="btn ghost" id="copy-belum" type="button">Salin nama yang belum</button>
+            <button class="btn" id="print-all" type="button">Unduh PDF yang tampil</button>
+          </div>
         </div>
-      </div>
-      <p class="progress-label" id="summary"></p>
-      <div class="table-wrap">
-        <table class="roster">
-          <thead><tr><th>Nama</th><th>Kelas</th><th>Sekolah</th><th>Terisi</th><th>Dikirim</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-      <p class="hint">Tombol PDF membuka jendela cetak. Pilih <b>Simpan sebagai PDF</b> pada bagian tujuan/printer.</p>
-    </section>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="table-wrap">
+          <table class="roster">
+            <thead><tr><th>Nama</th><th>Kelas</th><th>Status</th><th>Terisi</th><th>Dikirim</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">Tombol PDF membuka jendela cetak. Pilih <b>Simpan sebagai PDF</b> pada bagian tujuan/printer. “Unduh PDF yang tampil” mencetak semua siswa yang sudah mengirim sesuai filter, satu siswa per halaman.</p>
+      </section>
+
+      <section class="card roster-editor">
+        <div class="kicker">Daftar siswa</div>
+        <h2>Atur daftar siswa per kelas</h2>
+        <p class="intro">Daftar ini dipakai untuk mengetahui siapa yang <b>belum</b> mengirim. Tempel nama siswa, satu nama per baris (bisa disalin dari Excel). Nama kelas juga muncul sebagai pilihan bagi siswa saat mengisi identitas.</p>
+        <div class="field" style="max-width:260px">
+          <label for="r-kelas">Kelas</label>
+          <input type="text" id="r-kelas" list="r-kelas-list" placeholder="mis. IX-A" />
+          <datalist id="r-kelas-list"></datalist>
+        </div>
+        <div class="field">
+          <label for="r-nama">Nama siswa (satu per baris)</label>
+          <textarea id="r-nama" rows="10" placeholder={'Andi Saputra\nSiti Aminah\n…'}></textarea>
+        </div>
+        <div class="btn-row" style="margin-top:1rem">
+          <button class="btn" id="r-save" type="button">Simpan daftar kelas</button>
+        </div>
+        <p class="send-status" id="r-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
 
     <div id="print-area"></div>
   </div>
@@ -53,7 +85,12 @@ const groups = questionGroups();
 </script>
 
 <script>
-  type Row = { siswa_id: string; nama: string; kelas: string; sekolah: string; jawaban: Record<string, string>; dikirim_pada: string };
+  import { normKelas, normNama } from '../lib/kelas';
+
+  type Sub = { siswa_id: string; nama: string; kelas: string; sekolah: string; jawaban: Record<string, string>; dikirim_pada: string };
+  // dariDaftar: baris berasal dari daftar siswa guru. terdaftar=false: kiriman di kelas berdaftar yang namanya tak cocok.
+  type Entry = { nama: string; kelas: string; sub?: Sub; dariDaftar: boolean; terdaftar: boolean };
+
   const { groups, rubrik, judul } = (window as any).__GURU__ as {
     groups: { title: string; items: { key: string; label: string }[] }[];
     rubrik: { header: string[]; rows: string[][] };
@@ -64,7 +101,9 @@ const groups = questionGroups();
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   let key = '';
   try { key = sessionStorage.getItem('guru-key') ?? ''; } catch {}
-  let rows: Row[] = [];
+  let subs: Sub[] = [];
+  let roster: { kelas: string; nama: string }[] = [];
+  let entries: Entry[] = [];
 
   const fmt = (d: string) => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
   const el = (tag: string, text = '', cls = '') => {
@@ -73,62 +112,138 @@ const groups = questionGroups();
     if (cls) e.className = cls;
     return e;
   };
+  const api = async (method: string, body?: unknown, qs = '') => {
+    const res = await fetch('/api/guru' + qs, {
+      method,
+      headers: { 'x-guru-key': key, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Permintaan gagal.');
+    return data;
+  };
+
+  /** Gabungkan daftar siswa dengan kiriman. Kiriman yang namanya tak ada di daftar tetap ditampilkan. */
+  function merge() {
+    const used = new Set<Sub>();
+    const pick = (kelas: string, nama: string) => {
+      // Ambil kiriman terbaru yang cocok (kelas & nama, tanpa peduli huruf besar/kecil atau tanda baca kelas).
+      const match = subs
+        .filter((s) => !used.has(s) && normKelas(s.kelas) === normKelas(kelas) && normNama(s.nama) === normNama(nama))
+        .sort((a, b) => b.dikirim_pada.localeCompare(a.dikirim_pada));
+      match.forEach((m) => used.add(m));
+      return match[0];
+    };
+    entries = roster.map((r) => ({ nama: r.nama, kelas: r.kelas, sub: pick(r.kelas, r.nama), dariDaftar: true, terdaftar: true }));
+    const rosterKelas = new Set(roster.map((r) => normKelas(r.kelas)));
+    for (const s of subs) {
+      if (used.has(s)) continue;
+      entries.push({ nama: s.nama, kelas: s.kelas, sub: s, dariDaftar: false, terdaftar: !rosterKelas.has(normKelas(s.kelas)) });
+    }
+    entries.sort((a, b) => normKelas(a.kelas).localeCompare(normKelas(b.kelas)) || a.nama.localeCompare(b.nama, 'id'));
+  }
+
+  // Satu nama tampilan per kelas (mengikuti penulisan di daftar guru bila ada).
+  function kelasOptions() {
+    const map = new Map<string, string>();
+    roster.forEach((r) => map.set(normKelas(r.kelas), r.kelas));
+    subs.forEach((s) => { if (!map.has(normKelas(s.kelas))) map.set(normKelas(s.kelas), s.kelas); });
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
 
   async function load() {
-    const res = await fetch('/api/guru', { headers: { 'x-guru-key': key } });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Gagal memuat data.');
-    rows = data.data;
-    const kelasSel = $<HTMLSelectElement>('#f-kelas');
-    const current = kelasSel.value;
-    kelasSel.length = 1;
-    [...new Set(rows.map((r) => r.kelas))].sort().forEach((k) => kelasSel.add(new Option(k, k)));
-    kelasSel.value = current;
+    const data = await api('GET');
+    subs = data.data;
+    roster = data.roster;
+    merge();
+    const sel = $<HTMLSelectElement>('#f-kelas');
+    const current = sel.value;
+    sel.length = 1;
+    kelasOptions().forEach(([k, label]) => sel.add(new Option(label, k)));
+    sel.value = current;
+    $('#r-kelas-list').replaceChildren(...[...new Set(roster.map((r) => r.kelas))].map((k) => new Option(k)));
     render();
   }
 
   function visible() {
     const k = $<HTMLSelectElement>('#f-kelas').value;
-    const q = $<HTMLInputElement>('#f-cari').value.trim().toLowerCase();
-    return rows.filter((r) => (!k || r.kelas === k) && (!q || r.nama.toLowerCase().includes(q)));
+    const st = $<HTMLSelectElement>('#f-status').value;
+    const q = normNama($<HTMLInputElement>('#f-cari').value);
+    return entries.filter((e) =>
+      (!k || normKelas(e.kelas) === k) &&
+      (!st || (st === 'sudah') === !!e.sub) &&
+      (!q || normNama(e.nama).includes(q)));
   }
 
   function render() {
-    const list = visible();
+    const k = $<HTMLSelectElement>('#f-kelas').value;
+    const scope = entries.filter((e) => !k || normKelas(e.kelas) === k);
+    const listed = scope.filter((e) => e.dariDaftar);
+    const sudah = scope.filter((e) => e.sub).length;
+    const belum = scope.filter((e) => !e.sub).length;
+    const asing = scope.filter((e) => e.sub && !e.terdaftar).length;
+
+    const stats = $('#stats');
+    stats.replaceChildren();
+    const stat = (n: number | string, label: string, cls = '') => {
+      const d = el('div', '', 'stat ' + cls);
+      d.append(el('b', String(n)), el('span', label));
+      stats.append(d);
+    };
+    stat(sudah, 'sudah mengirim', 'ok');
+    stat(belum, 'belum mengirim', belum ? 'warn' : '');
+    if (listed.length) stat(`${Math.round((listed.filter((e) => e.sub).length / listed.length) * 100)}%`, 'siswa di daftar sudah mengirim');
+    if (asing) stat(asing, 'nama tidak ada di daftar', 'warn');
+
     const tbody = $('#rows');
     tbody.replaceChildren();
-    $('#summary').textContent = `${list.length} siswa ditampilkan dari ${rows.length} kiriman.`;
+    const list = visible();
     if (!list.length) {
+      const td = el('td', entries.length ? 'Tidak ada yang cocok dengan filter.' : 'Belum ada data. Atur daftar siswa di bawah, lalu bagikan alamat web kepada siswa.') as HTMLTableCellElement;
+      td.colSpan = 6;
       const tr = el('tr');
-      const td = el('td', rows.length ? 'Tidak ada yang cocok dengan filter.' : 'Belum ada siswa yang mengirim jawaban.');
-      (td as HTMLTableCellElement).colSpan = 6;
       tr.append(td);
       tbody.append(tr);
     }
-    for (const r of list) {
+    for (const e of list) {
       const tr = el('tr');
-      tr.append(el('td', r.nama), el('td', r.kelas), el('td', r.sekolah || '—'),
-        el('td', `${Object.keys(r.jawaban).length}/${totalKeys}`), el('td', fmt(r.dikirim_pada)));
+      const namaTd = el('td', e.nama);
+      if (e.sub && !e.terdaftar) namaTd.append(el('small', 'Tidak ada di daftar kelas, periksa ejaan', 'flag'));
+      const status = el('td');
+      status.append(el('span', e.sub ? 'Sudah' : 'Belum', e.sub ? 'badge ok' : 'badge warn'));
+      tr.append(
+        namaTd,
+        el('td', e.kelas),
+        status,
+        el('td', e.sub ? `${Object.keys(e.sub.jawaban).length}/${totalKeys}` : '—'),
+        el('td', e.sub ? fmt(e.sub.dikirim_pada) : '—'),
+      );
       const act = el('td', '', 'row-actions');
-      const pdf = el('button', 'PDF', 'btn small') as HTMLButtonElement;
-      pdf.onclick = () => printSheets([r]);
-      const del = el('button', 'Hapus', 'btn small ghost') as HTMLButtonElement;
-      del.onclick = async () => {
-        if (!confirm(`Hapus kiriman ${r.nama} (${r.kelas})? Tindakan ini tidak bisa dibatalkan.`)) return;
-        const res = await fetch(`/api/guru?id=${encodeURIComponent(r.siswa_id)}`, { method: 'DELETE', headers: { 'x-guru-key': key } });
-        if (res.ok) { rows = rows.filter((x) => x !== r); render(); } else alert('Gagal menghapus.');
-      };
-      act.append(pdf, del);
+      if (e.sub) {
+        const sub = e.sub;
+        const pdf = el('button', 'PDF', 'btn small') as HTMLButtonElement;
+        pdf.onclick = () => printSheets([sub]);
+        const del = el('button', 'Hapus', 'btn small ghost') as HTMLButtonElement;
+        del.onclick = async () => {
+          if (!confirm(`Hapus kiriman ${sub.nama} (${sub.kelas})? Tindakan ini tidak bisa dibatalkan.`)) return;
+          try {
+            await api('DELETE', undefined, `?id=${encodeURIComponent(sub.siswa_id)}`);
+            subs = subs.filter((x) => x !== sub);
+            merge();
+            render();
+          } catch (err) { alert((err as Error).message); }
+        };
+        act.append(pdf, del);
+      }
       tr.append(act);
       tbody.append(tr);
     }
   }
 
-  function sheet(r: Row) {
+  function sheet(r: Sub) {
     const s = el('article', '', 'sheet');
     s.append(el('div', judul, 'kicker'), el('h2', r.nama));
-    const who = el('p', `Kelas ${r.kelas}${r.sekolah ? ' · ' + r.sekolah : ''} · Dikirim ${fmt(r.dikirim_pada)} · ${Object.keys(r.jawaban).length} dari ${totalKeys} isian terjawab`, 'sheet-meta');
-    s.append(who);
+    s.append(el('p', `Kelas ${r.kelas}${r.sekolah ? ' · ' + r.sekolah : ''} · Dikirim ${fmt(r.dikirim_pada)} · ${Object.keys(r.jawaban).length} dari ${totalKeys} isian terjawab`, 'sheet-meta'));
     for (const g of groups) {
       s.append(el('h3', g.title));
       for (const it of g.items) {
@@ -153,12 +268,12 @@ const groups = questionGroups();
     return s;
   }
 
-  function printSheets(list: Row[]) {
-    if (!list.length) return alert('Tidak ada data untuk dicetak.');
-    const area = $('#print-area');
-    area.replaceChildren(...list.map(sheet));
+  function printSheets(list: Sub[]) {
+    if (!list.length) return alert('Belum ada siswa yang mengirim pada pilihan ini.');
+    $('#print-area').replaceChildren(...list.map(sheet));
     const old = document.title;
-    document.title = list.length === 1 ? `Jawaban ${list[0].nama} ${list[0].kelas}` : `Jawaban siswa ${$<HTMLSelectElement>('#f-kelas').value || 'semua kelas'}`;
+    const kelasLabel = $<HTMLSelectElement>('#f-kelas').selectedOptions[0]?.text ?? '';
+    document.title = list.length === 1 ? `Jawaban ${list[0].nama} ${list[0].kelas}` : `Jawaban siswa ${kelasLabel}`;
     window.print();
     document.title = old;
   }
@@ -180,9 +295,48 @@ const groups = questionGroups();
     $('#login-err').textContent = '';
     enter();
   });
-  $('#f-kelas').addEventListener('change', render);
+  ['#f-kelas', '#f-status'].forEach((s) => $(s).addEventListener('change', render));
   $('#f-cari').addEventListener('input', render);
   $('#refresh').addEventListener('click', () => load().catch((e) => alert(e.message)));
-  $('#print-all').addEventListener('click', () => printSheets(visible()));
+  $('#print-all').addEventListener('click', () => printSheets(visible().flatMap((e) => (e.sub ? [e.sub] : []))));
+  $('#copy-belum').addEventListener('click', async () => {
+    const belum = visible().filter((e) => !e.sub);
+    if (!belum.length) return alert('Semua siswa pada pilihan ini sudah mengirim.');
+    const text = belum.map((e, i) => `${i + 1}. ${e.nama} (${e.kelas})`).join('\n');
+    try {
+      await navigator.clipboard.writeText(`Belum mengumpulkan tugas ${judul}:\n${text}`);
+      alert(`${belum.length} nama disalin. Tempel di grup WhatsApp kelas sebagai pengingat.`);
+    } catch {
+      prompt('Salin daftar berikut:', text);
+    }
+  });
+
+  // Daftar siswa: muat nama yang sudah tersimpan saat kelas dipilih.
+  $('#r-kelas').addEventListener('change', () => {
+    const k = normKelas($<HTMLInputElement>('#r-kelas').value);
+    const names = roster.filter((r) => normKelas(r.kelas) === k).map((r) => r.nama);
+    if (names.length) $<HTMLTextAreaElement>('#r-nama').value = names.join('\n');
+  });
+  $('#r-save').addEventListener('click', async () => {
+    const status = $('#r-status');
+    const kelasInput = $<HTMLInputElement>('#r-kelas').value.trim();
+    // Pakai penulisan kelas yang sudah ada bila sama, agar tidak tercipta kelas ganda (IX-A dan IX A).
+    const existing = roster.find((r) => normKelas(r.kelas) === normKelas(kelasInput))?.kelas;
+    const kelas = existing ?? kelasInput;
+    const nama = $<HTMLTextAreaElement>('#r-nama').value.split('\n').map((n) => n.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+    if (!kelas) { status.className = 'send-status err'; status.textContent = 'Isi nama kelas terlebih dahulu.'; return; }
+    if (!nama.length && !confirm(`Daftar kosong akan menghapus kelas ${kelas} dari daftar. Lanjutkan?`)) return;
+    status.className = 'send-status'; status.textContent = 'Menyimpan…';
+    try {
+      const res = await api('PUT', { kelas, nama });
+      status.className = 'send-status ok';
+      status.textContent = `Tersimpan: ${res.jumlah} siswa di kelas ${kelas}.`;
+      await load();
+    } catch (e) {
+      status.className = 'send-status err';
+      status.textContent = (e as Error).message;
+    }
+  });
+
   if (key) enter();
 </script>

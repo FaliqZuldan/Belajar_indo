@@ -10,16 +10,25 @@ let ready: Promise<unknown> | null = null;
 
 /** Membuat tabel saat pertama kali dipakai. */
 export function ensureTable() {
-  if (!sql) throw new Error('DATABASE_URL belum diatur');
-  ready ??= sql`
-    CREATE TABLE IF NOT EXISTS pengumpulan (
-      siswa_id    TEXT PRIMARY KEY,
-      nama        TEXT NOT NULL,
-      kelas       TEXT NOT NULL,
-      sekolah     TEXT NOT NULL DEFAULT '',
-      jawaban     JSONB NOT NULL,
-      dikirim_pada TIMESTAMPTZ NOT NULL DEFAULT now()
-    )`;
+  const db = sql;
+  if (!db) throw new Error('DATABASE_URL belum diatur');
+  ready ??= (async () => {
+    await db`
+      CREATE TABLE IF NOT EXISTS pengumpulan (
+        siswa_id     TEXT PRIMARY KEY,
+        nama         TEXT NOT NULL,
+        kelas        TEXT NOT NULL,
+        sekolah      TEXT NOT NULL DEFAULT '',
+        jawaban      JSONB NOT NULL,
+        dikirim_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS daftar_siswa (
+        kelas TEXT NOT NULL,
+        nama  TEXT NOT NULL,
+        PRIMARY KEY (kelas, nama)
+      )`;
+  })().catch((e) => { ready = null; throw e; });
   return ready;
 }
 

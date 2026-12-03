@@ -38,7 +38,7 @@ const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ..
           <h3>Identitas siswa</h3>
           <div class="field"><label for="nama">Nama</label><input type="text" id="nama" data-key="nama" autocomplete="name" /></div>
           <div class="field-row">
-            <div class="field"><label for="kelas">Kelas</label><input type="text" id="kelas" data-key="kelas" /></div>
+            <div class="field"><label for="kelas">Kelas</label><input type="text" id="kelas" data-key="kelas" list="kelas-list" placeholder="mis. IX-A" /><datalist id="kelas-list"></datalist></div>
             <div class="field"><label for="sekolah">Sekolah</label><input type="text" id="sekolah" data-key="sekolah" /></div>
           </div>
           <div class="progress"><i></i></div>
@@ -84,3 +84,13 @@ const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ..
     </section>
   </div>
 </Layout>
+
+<script>
+  // Pilihan kelas dari daftar yang dibuat guru (tanpa nama siswa).
+  fetch('/api/kelas')
+    .then((r) => (r.ok ? r.json() : { kelas: [] }))
+    .then(({ kelas }: { kelas: string[] }) => {
+      document.getElementById('kelas-list')?.replaceChildren(...kelas.map((k) => new Option(k)));
+    })
+    .catch(() => {});
+</script>

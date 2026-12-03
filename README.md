@@ -21,8 +21,12 @@ Jenis blok yang bisa dipakai di setiap bab: `p`, `section`, `figure`, `ol`/`ul`,
 
 1. Siswa mengisi nama & kelas di Beranda, mengerjakan soal (tersimpan otomatis di browser).
 2. Di halaman **Jawabanku**, siswa menekan **Kirim ke guru**. Kiriman ulang memperbarui kiriman sebelumnya.
-3. Guru membuka **/guru**, masuk dengan kata sandi, menyaring per kelas, lalu menekan **PDF**
-   (per siswa) atau **Unduh PDF semua** dan memilih *Simpan sebagai PDF*.
+3. Guru membuka **/guru** dan masuk dengan kata sandi.
+   - Sekali di awal: isi **daftar siswa per kelas** (tempel nama, satu per baris).
+   - Tabel menunjukkan status **Sudah / Belum** mengirim tiap siswa. Kiriman yang namanya tidak cocok
+     dengan daftar diberi tanda agar ejaannya bisa diperiksa.
+   - **Salin nama yang belum** untuk ditempel di grup WhatsApp kelas.
+   - **PDF** per siswa atau **Unduh PDF yang tampil** (satu kelas), lalu pilih *Simpan sebagai PDF*.
 
 ## Pengaturan di Vercel (sekali saja)
 
