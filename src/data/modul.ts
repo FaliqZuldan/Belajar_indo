@@ -27,7 +27,7 @@ export interface Bab {
 }
 
 export const meta = {
-  title: 'Modul Membaca Kritis',
+  title: 'Membaca Pemahaman',
   subtitle: 'Membaca, Berpikir Kritis, dan Berdialog melalui Kearifan Lokal Cirebon',
   audience: 'Siswa SMP Kelas VIII',
 };

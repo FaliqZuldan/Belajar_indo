@@ -1,4 +1,4 @@
-# Modul Membaca Kritis — Web
+# Membaca Pemahaman — Web Modul
 
 Versi web dari *Modul Membaca Pemahaman* (siswa SMP Kelas VIII, kearifan lokal Cirebon), dibuat dengan [Astro](https://astro.build).
 
