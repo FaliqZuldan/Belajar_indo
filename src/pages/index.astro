@@ -34,7 +34,7 @@ const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ..
           <h3>Petunjuk penggunaan</h3>
           <ol class="plain-ol">{petunjuk.map((p) => <li>{p}</li>)}</ol>
         </div>
-        <div class="side-block" data-progress={JSON.stringify(allKeys)}>
+        <div class="side-block" id="identitas" data-progress={JSON.stringify(allKeys)}>
           <h3>Identitas siswa</h3>
           <div class="field"><label for="nama">Nama</label><input type="text" id="nama" data-key="nama" autocomplete="name" /></div>
           <div class="field-row">

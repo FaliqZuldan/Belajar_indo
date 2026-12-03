@@ -1,50 +1,111 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { babList, evaluasi, refleksi, meta } from '../data/modul';
+import { meta } from '../data/modul';
 import { u } from '../lib/url';
-import { collectTasks } from '../lib/keys';
+import { questionGroups, allQuestionKeys } from '../lib/questions';
 
-const groups = [
-  ...babList.map((b) => ({ title: `Bab ${b.no}. ${b.title}`, tasks: collectTasks(b.blocks) })),
-  { title: 'Evaluasi Akhir', tasks: evaluasi.tasks },
-  { title: 'Refleksi Diri', tasks: [{ t: 'tasks' as const, id: 'refleksi', title: 'Pertanyaan refleksi', items: refleksi.pertanyaan }] },
-];
+const groups = questionGroups();
 ---
 <Layout title="Jawabanku">
   <div class="wrap narrow">
     <header class="bab-head">
-      <div class="crumb no-print"><a href={u('')}>Beranda</a> / Jawabanku</div>
+      <div class="crumb"><a href={u('')}>Beranda</a> / Jawabanku</div>
       <div class="kicker">{meta.title}</div>
       <h1>Jawabanku</h1>
-      <p class="lead no-print">Semua jawaban yang sudah kamu ketik terkumpul di sini. Cetak (atau simpan sebagai PDF) untuk diserahkan kepada guru.</p>
-      <div class="btn-row no-print">
-        <button class="btn" data-print>Cetak / Simpan PDF</button>
-        <button class="btn ghost" data-download>Unduh .txt</button>
-        <button class="btn ghost" data-reset style="margin-left:auto">Hapus semua jawaban</button>
-      </div>
+      <p class="lead">Periksa kembali jawabanmu. Jika sudah yakin, tekan <b>Kirim ke guru</b>. Kamu tetap boleh memperbaiki jawaban lalu mengirim ulang; guru akan melihat kiriman terakhirmu.</p>
     </header>
 
-    <div class="answers" data-export>
-      <div class="answer-item"><div class="q">Nama</div><div class="a" data-answer="nama"></div></div>
-      <div class="answer-item"><div class="q">Kelas</div><div class="a" data-answer="kelas"></div></div>
-      <div class="answer-item"><div class="q">Sekolah</div><div class="a" data-answer="sekolah"></div></div>
+    <section class="card send-box" data-keys={JSON.stringify(allQuestionKeys())}>
+      <dl class="who">
+        <div><dt>Nama</dt><dd data-answer="nama"></dd></div>
+        <div><dt>Kelas</dt><dd data-answer="kelas"></dd></div>
+        <div><dt>Sekolah</dt><dd data-answer="sekolah"></dd></div>
+      </dl>
+      <p class="send-count"></p>
+      <div class="btn-row">
+        <button class="btn" data-send>Kirim ke guru</button>
+        <a class="btn ghost" href={u('#identitas')}>Ubah identitas</a>
+      </div>
+      <p class="send-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="answers">
       {groups.map((g) => (
         <div class="answer-group">
           <h3>{g.title}</h3>
-          {g.tasks.flatMap((t) => t.items.map((q, i) => (
+          {g.items.map((it) => (
             <div class="answer-item">
-              <div class="q">{t.title} · {i + 1}. {q}</div>
-              <div class="a" data-answer={`${t.id}-${i + 1}`}></div>
+              <div class="q">{it.label}</div>
+              <div class="a" data-answer={it.key}></div>
             </div>
-          )))}
+          ))}
         </div>
       ))}
-      <div class="answer-group">
-        <h3>Refleksi: penilaian diri</h3>
-        {refleksi.pernyataan.map((p, i) => (
-          <div class="answer-item"><div class="q">{p}</div><div class="a" data-answer={`refleksi-cek-${i + 1}`}></div></div>
-        ))}
-      </div>
     </div>
+
+    <p style="margin-top:2rem;text-align:right">
+      <button class="btn ghost" data-reset>Hapus jawaban di perangkat ini</button>
+    </p>
   </div>
 </Layout>
+
+<script>
+  import { store, siswaId } from '../lib/store';
+
+  const box = document.querySelector<HTMLElement>('.send-box')!;
+  const keys: string[] = JSON.parse(box.dataset.keys!);
+  const status = box.querySelector<HTMLElement>('.send-status')!;
+  const sendBtn = box.querySelector<HTMLButtonElement>('[data-send]')!;
+
+  document.querySelectorAll<HTMLElement>('[data-answer]').forEach((el) => {
+    const v = store.get(el.dataset.answer!);
+    el.textContent = v || 'Belum diisi';
+    el.classList.toggle('empty', !v);
+  });
+
+  const filled = keys.filter((k) => store.get(k).trim()).length;
+  box.querySelector('.send-count')!.textContent = `${filled} dari ${keys.length} isian sudah terjawab.`;
+
+  const last = store.get('terkirim');
+  if (last) status.textContent = `Terakhir dikirim: ${new Date(last).toLocaleString('id-ID')}`;
+
+  const fail = (msg: string) => {
+    status.className = 'send-status err';
+    status.textContent = msg;
+  };
+
+  sendBtn.addEventListener('click', async () => {
+    const nama = store.get('nama').trim();
+    const kelas = store.get('kelas').trim();
+    if (!nama || !kelas) return fail('Isi nama dan kelas dulu di halaman Beranda, bagian Identitas siswa.');
+    if (!filled) return fail('Belum ada jawaban yang diisi.');
+
+    sendBtn.disabled = true;
+    status.className = 'send-status';
+    status.textContent = 'Mengirim…';
+    try {
+      const jawaban = Object.fromEntries(keys.map((k) => [k, store.get(k)]).filter(([, v]) => v.trim()));
+      const res = await fetch('/api/kirim', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ siswaId: siswaId(nama, kelas), nama, kelas, sekolah: store.get('sekolah'), jawaban }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Gagal mengirim. Periksa koneksi internet lalu coba lagi.');
+      store.set('terkirim', data.dikirimPada);
+      status.className = 'send-status ok';
+      status.textContent = `Terkirim. ${data.terisi} jawaban sudah diterima guru (${new Date(data.dikirimPada).toLocaleString('id-ID')}).`;
+    } catch (e) {
+      fail(e instanceof TypeError ? 'Gagal mengirim. Periksa koneksi internet lalu coba lagi.' : (e as Error).message);
+    } finally {
+      sendBtn.disabled = false;
+    }
+  });
+
+  document.querySelector('[data-reset]')?.addEventListener('click', () => {
+    if (confirm('Hapus semua jawaban dan identitas di perangkat ini? Jawaban yang sudah dikirim ke guru tidak ikut terhapus.')) {
+      store.clear();
+      location.reload();
+    }
+  });
+</script>

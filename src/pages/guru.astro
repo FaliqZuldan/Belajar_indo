@@ -1,0 +1,188 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { meta, rubrik } from '../data/modul';
+import { questionGroups } from '../lib/questions';
+
+const groups = questionGroups();
+---
+<Layout title="Halaman Guru">
+  <div class="wrap">
+    <header class="bab-head no-print">
+      <div class="kicker">Khusus guru</div>
+      <h1>Jawaban Siswa</h1>
+    </header>
+
+    <form class="card login no-print" id="login">
+      <label for="pw"><b>Kata sandi guru</b></label>
+      <div class="login-row">
+        <input type="password" id="pw" autocomplete="current-password" required />
+        <button class="btn" type="submit">Masuk</button>
+      </div>
+      <p class="send-status err" id="login-err" role="alert"></p>
+    </form>
+
+    <section id="panel" class="no-print" hidden>
+      <div class="toolbar">
+        <label>Kelas
+          <select id="f-kelas"><option value="">Semua kelas</option></select>
+        </label>
+        <label>Cari nama
+          <input type="text" id="f-cari" placeholder="Ketik nama siswa" />
+        </label>
+        <div class="toolbar-actions">
+          <button class="btn ghost" id="refresh" type="button">Muat ulang</button>
+          <button class="btn" id="print-all" type="button">Unduh PDF semua</button>
+        </div>
+      </div>
+      <p class="progress-label" id="summary"></p>
+      <div class="table-wrap">
+        <table class="roster">
+          <thead><tr><th>Nama</th><th>Kelas</th><th>Sekolah</th><th>Terisi</th><th>Dikirim</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="hint">Tombol PDF membuka jendela cetak. Pilih <b>Simpan sebagai PDF</b> pada bagian tujuan/printer.</p>
+    </section>
+
+    <div id="print-area"></div>
+  </div>
+</Layout>
+
+<script define:vars={{ groups, rubrik, judul: meta.title }}>
+  window.__GURU__ = { groups, rubrik, judul };
+</script>
+
+<script>
+  type Row = { siswa_id: string; nama: string; kelas: string; sekolah: string; jawaban: Record<string, string>; dikirim_pada: string };
+  const { groups, rubrik, judul } = (window as any).__GURU__ as {
+    groups: { title: string; items: { key: string; label: string }[] }[];
+    rubrik: { header: string[]; rows: string[][] };
+    judul: string;
+  };
+  const totalKeys = groups.reduce((n, g) => n + g.items.length, 0);
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  let key = '';
+  try { key = sessionStorage.getItem('guru-key') ?? ''; } catch {}
+  let rows: Row[] = [];
+
+  const fmt = (d: string) => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const el = (tag: string, text = '', cls = '') => {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+
+  async function load() {
+    const res = await fetch('/api/guru', { headers: { 'x-guru-key': key } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat data.');
+    rows = data.data;
+    const kelasSel = $<HTMLSelectElement>('#f-kelas');
+    const current = kelasSel.value;
+    kelasSel.length = 1;
+    [...new Set(rows.map((r) => r.kelas))].sort().forEach((k) => kelasSel.add(new Option(k, k)));
+    kelasSel.value = current;
+    render();
+  }
+
+  function visible() {
+    const k = $<HTMLSelectElement>('#f-kelas').value;
+    const q = $<HTMLInputElement>('#f-cari').value.trim().toLowerCase();
+    return rows.filter((r) => (!k || r.kelas === k) && (!q || r.nama.toLowerCase().includes(q)));
+  }
+
+  function render() {
+    const list = visible();
+    const tbody = $('#rows');
+    tbody.replaceChildren();
+    $('#summary').textContent = `${list.length} siswa ditampilkan dari ${rows.length} kiriman.`;
+    if (!list.length) {
+      const tr = el('tr');
+      const td = el('td', rows.length ? 'Tidak ada yang cocok dengan filter.' : 'Belum ada siswa yang mengirim jawaban.');
+      (td as HTMLTableCellElement).colSpan = 6;
+      tr.append(td);
+      tbody.append(tr);
+    }
+    for (const r of list) {
+      const tr = el('tr');
+      tr.append(el('td', r.nama), el('td', r.kelas), el('td', r.sekolah || '—'),
+        el('td', `${Object.keys(r.jawaban).length}/${totalKeys}`), el('td', fmt(r.dikirim_pada)));
+      const act = el('td', '', 'row-actions');
+      const pdf = el('button', 'PDF', 'btn small') as HTMLButtonElement;
+      pdf.onclick = () => printSheets([r]);
+      const del = el('button', 'Hapus', 'btn small ghost') as HTMLButtonElement;
+      del.onclick = async () => {
+        if (!confirm(`Hapus kiriman ${r.nama} (${r.kelas})? Tindakan ini tidak bisa dibatalkan.`)) return;
+        const res = await fetch(`/api/guru?id=${encodeURIComponent(r.siswa_id)}`, { method: 'DELETE', headers: { 'x-guru-key': key } });
+        if (res.ok) { rows = rows.filter((x) => x !== r); render(); } else alert('Gagal menghapus.');
+      };
+      act.append(pdf, del);
+      tr.append(act);
+      tbody.append(tr);
+    }
+  }
+
+  function sheet(r: Row) {
+    const s = el('article', '', 'sheet');
+    s.append(el('div', judul, 'kicker'), el('h2', r.nama));
+    const who = el('p', `Kelas ${r.kelas}${r.sekolah ? ' · ' + r.sekolah : ''} · Dikirim ${fmt(r.dikirim_pada)} · ${Object.keys(r.jawaban).length} dari ${totalKeys} isian terjawab`, 'sheet-meta');
+    s.append(who);
+    for (const g of groups) {
+      s.append(el('h3', g.title));
+      for (const it of g.items) {
+        const item = el('div', '', 'answer-item');
+        const v = r.jawaban[it.key];
+        item.append(el('div', it.label, 'q'), el('div', v || 'Tidak diisi', v ? 'a' : 'a empty'));
+        s.append(item);
+      }
+    }
+    s.append(el('h3', 'Penilaian guru'));
+    const table = el('table', '', 'grade');
+    const head = el('tr');
+    rubrik.header.forEach((h) => head.append(el('th', h)));
+    table.append(head);
+    rubrik.rows.forEach((row) => {
+      const tr = el('tr');
+      tr.append(el('td', row[0]));
+      row.slice(1).forEach((c) => tr.append(el('td', '☐ ' + c)));
+      table.append(tr);
+    });
+    s.append(table, el('p', 'Catatan guru:', 'sheet-note'));
+    return s;
+  }
+
+  function printSheets(list: Row[]) {
+    if (!list.length) return alert('Tidak ada data untuk dicetak.');
+    const area = $('#print-area');
+    area.replaceChildren(...list.map(sheet));
+    const old = document.title;
+    document.title = list.length === 1 ? `Jawaban ${list[0].nama} ${list[0].kelas}` : `Jawaban siswa ${$<HTMLSelectElement>('#f-kelas').value || 'semua kelas'}`;
+    window.print();
+    document.title = old;
+  }
+
+  async function enter() {
+    try {
+      await load();
+      try { sessionStorage.setItem('guru-key', key); } catch {}
+      $('#login').hidden = true;
+      $('#panel').hidden = false;
+    } catch (e) {
+      $('#login-err').textContent = (e as Error).message;
+    }
+  }
+
+  $('#login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    key = $<HTMLInputElement>('#pw').value;
+    $('#login-err').textContent = '';
+    enter();
+  });
+  $('#f-kelas').addEventListener('change', render);
+  $('#f-cari').addEventListener('input', render);
+  $('#refresh').addEventListener('click', () => load().catch((e) => alert(e.message)));
+  $('#print-all').addEventListener('click', () => printSheets(visible()));
+  if (key) enter();
+</script>

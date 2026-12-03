@@ -48,17 +48,12 @@ const isCurrent = (l: { href: string; match?: string }) =>
     <footer class="site-footer">
       <div class="wrap">
         <p><strong>Modul Pembelajaran {meta.title}</strong> — {meta.subtitle}. {meta.audience}.</p>
-        <p style="margin:0">Jawaban yang kamu ketik tersimpan di perangkat ini saja (browser), tidak dikirim ke mana pun. Buka halaman <a href={u('jawaban/')}>Jawabanku</a> untuk mencetak atau mengunduhnya.</p>
+        <p style="margin:0">Jawaban tersimpan otomatis di perangkat ini. Setelah selesai, buka halaman <a href={u('jawaban/')}>Jawabanku</a> dan tekan <b>Kirim ke guru</b>. <a href={u('guru/')}>Halaman guru</a></p>
       </div>
     </footer>
 
     <script>
-      const PREFIX = 'mp:';
-      const store = {
-        get(k: string) { try { return localStorage.getItem(PREFIX + k) ?? ''; } catch { return ''; } },
-        set(k: string, v: string) { try { v ? localStorage.setItem(PREFIX + k, v) : localStorage.removeItem(PREFIX + k); } catch {} },
-        clear() { try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k)); } catch {} },
-      };
+      import { store } from '../lib/store';
 
       // Menu di layar kecil
       const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
@@ -133,30 +128,6 @@ const isCurrent = (l: { href: string; match?: string }) =>
         });
       });
 
-      // Halaman Jawabanku
-      document.querySelectorAll<HTMLElement>('[data-answer]').forEach((el) => {
-        const v = store.get(el.dataset.answer!);
-        el.textContent = v || 'Belum diisi';
-        el.classList.toggle('empty', !v);
-      });
-      document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
-      document.querySelector('[data-reset]')?.addEventListener('click', () => {
-        if (confirm('Hapus semua jawaban yang tersimpan di perangkat ini?')) { store.clear(); location.reload(); }
-      });
-      document.querySelector('[data-download]')?.addEventListener('click', () => {
-        const lines: string[] = [];
-        document.querySelectorAll<HTMLElement>('[data-export] h3, [data-export] .answer-item').forEach((node) => {
-          if (node.matches('h3')) lines.push('', '', '== ' + node.textContent!.trim() + ' ==');
-          else lines.push('', node.querySelector('.q')!.textContent!.trim(), node.querySelector('.a')!.textContent!.trim());
-        });
-        const nama = store.get('nama') || 'siswa';
-        const blob = new Blob([lines.join('\n').trim()], { type: 'text/plain;charset=utf-8' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `jawaban-membaca-pemahaman-${nama.replace(/\s+/g, '-').toLowerCase()}.txt`;
-        a.click();
-        URL.revokeObjectURL(a.href);
-      });
     </script>
   </body>
 </html>

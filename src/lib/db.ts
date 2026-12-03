@@ -1,0 +1,35 @@
+import { neon } from '@neondatabase/serverless';
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+// Variabel ini diisi otomatis oleh integrasi Neon di Vercel.
+const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+
+export const sql = url ? neon(url) : null;
+
+let ready: Promise<unknown> | null = null;
+
+/** Membuat tabel saat pertama kali dipakai. */
+export function ensureTable() {
+  if (!sql) throw new Error('DATABASE_URL belum diatur');
+  ready ??= sql`
+    CREATE TABLE IF NOT EXISTS pengumpulan (
+      siswa_id    TEXT PRIMARY KEY,
+      nama        TEXT NOT NULL,
+      kelas       TEXT NOT NULL,
+      sekolah     TEXT NOT NULL DEFAULT '',
+      jawaban     JSONB NOT NULL,
+      dikirim_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`;
+  return ready;
+}
+
+/** Membandingkan kata sandi guru tanpa membocorkan waktu perbandingan. */
+export function isTeacher(given: string | null) {
+  const expected = process.env.GURU_PASSWORD;
+  if (!expected || !given) return false;
+  const h = (s: string) => createHash('sha256').update(s).digest();
+  return timingSafeEqual(h(given), h(expected));
+}
+
+export const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
