@@ -1,4 +1,4 @@
-/** Menyamakan penulisan kelas, mis. "ix a", "IX-A", dan "IX A" menjadi "IXA". */
+/** Menyamakan penulisan kelas, mis. "viii a", "VIII-A", dan "VIII A" menjadi "VIIIA". */
 export const normKelas = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Menyamakan penulisan nama: huruf kecil, spasi berlebih dibuang. */

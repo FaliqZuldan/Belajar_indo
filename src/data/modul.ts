@@ -27,9 +27,9 @@ export interface Bab {
 }
 
 export const meta = {
-  title: 'Membaca Pemahaman',
+  title: 'Modul Membaca Kritis',
   subtitle: 'Membaca, Berpikir Kritis, dan Berdialog melalui Kearifan Lokal Cirebon',
-  audience: 'Peserta Didik SMP Kelas IX',
+  audience: 'Siswa SMP Kelas VIII',
 };
 
 export const pengantar = [
@@ -166,7 +166,7 @@ export const babList: Bab[] = [
   {
     no: 3,
     slug: 'bab-3',
-    title: 'Menyusun Pertanyaan yang Kuat',
+    title: 'Menyusun Pertanyaan Tekstual, Inferensial, dan Kritis',
     short: 'Menyusun pertanyaan pada tiga tingkat pemahaman',
     adds: 'Pertanyaan buatan sendiri pada tiga tingkat pemahaman.',
     tujuan: tujuan([

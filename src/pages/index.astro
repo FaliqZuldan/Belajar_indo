@@ -10,7 +10,7 @@ const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ..
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <div class="kicker">Modul pembelajaran · {meta.audience}</div>
+        <div class="kicker">{meta.audience}</div>
         <h1>{meta.title}</h1>
         <p class="lead">{meta.subtitle}</p>
         <p class="meta-line">7 bab <span>·</span> 4 bacaan <span>·</span> 1 evaluasi akhir</p>
@@ -38,7 +38,7 @@ const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ..
           <h3>Identitas siswa</h3>
           <div class="field"><label for="nama">Nama</label><input type="text" id="nama" data-key="nama" autocomplete="name" /></div>
           <div class="field-row">
-            <div class="field"><label for="kelas">Kelas</label><input type="text" id="kelas" data-key="kelas" list="kelas-list" placeholder="mis. IX-A" /><datalist id="kelas-list"></datalist></div>
+            <div class="field"><label for="kelas">Kelas</label><input type="text" id="kelas" data-key="kelas" list="kelas-list" placeholder="mis. VIII-A" /><datalist id="kelas-list"></datalist></div>
             <div class="field"><label for="sekolah">Sekolah</label><input type="text" id="sekolah" data-key="sekolah" /></div>
           </div>
           <div class="progress"><i></i></div>
