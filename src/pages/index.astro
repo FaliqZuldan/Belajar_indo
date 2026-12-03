@@ -3,8 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import { meta, pengantar, petunjuk, babList, evaluasi } from '../data/modul';
 import { u, img } from '../lib/url';
 import { collectTasks, taskKeys } from '../lib/keys';
+import { allQuestionKeys } from '../lib/questions';
 
-const allKeys = [...babList.flatMap((b) => taskKeys(collectTasks(b.blocks))), ...taskKeys(evaluasi.tasks)];
+const allKeys = allQuestionKeys();
 ---
 <Layout>
   <section class="hero">
